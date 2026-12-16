@@ -1,5 +1,6 @@
 package dev.cubewhy.freefilemanager.ui.components
 
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import dev.cubewhy.freefilemanager.R
 import dev.cubewhy.freefilemanager.vfs.remote.RemoteProtocolOptions
 import dev.cubewhy.freefilemanager.vfs.remote.RemoteProtocolRegistry
@@ -42,6 +45,11 @@ import dev.cubewhy.freefilemanager.vfs.remote.RemoteStorageConfig
 import dev.cubewhy.freefilemanager.vfs.remote.RenderConfigFields
 import dev.cubewhy.freefilemanager.vfs.remote.isValidErased
 import dev.cubewhy.freefilemanager.vfs.remote.normalizeErased
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -73,8 +81,20 @@ fun RemoteStorageDialog(
     val activeDescriptor = descriptors.firstOrNull { it.id == selectedProtocolId } ?: descriptors.first()
     val activeOptions = drafts.getOrPut(activeDescriptor.id) { activeDescriptor.defaultOptions() }
 
-    var isTesting by remember { mutableStateOf(false) }
-    var testResult by remember { mutableStateOf<Result<Unit>?>(null) }
+    var testJob by remember(initial) { mutableStateOf<Job?>(null) }
+    val isTesting = testJob != null
+    var testResult by remember(initial) { mutableStateOf<Result<Unit>?>(null) }
+
+    fun cancelTest() {
+        testJob?.cancel()
+        testJob = null
+    }
+
+    DisposableEffect(initial) {
+        onDispose {
+            cancelTest()
+        }
+    }
 
     fun buildConfig(): RemoteStorageConfig {
         val normalized = activeDescriptor.normalizeErased(activeOptions)
@@ -90,8 +110,25 @@ fun RemoteStorageDialog(
     val canSubmit = activeDescriptor.isValidErased(activeOptions) && !isTesting
 
     AlertDialog(
-        onDismissRequest = { if (!isTesting) onDismiss() },
+        onDismissRequest = {
+            if (isTesting) {
+                cancelTest()
+            } else {
+                onDismiss()
+            }
+        },
+        properties = DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = !isTesting
+        ),
         title = {
+            PredictiveBackHandler(enabled = isTesting) { events ->
+                try {
+                    events.collect {}
+                    cancelTest()
+                } catch (_: CancellationException) {
+                }
+            }
             Text(
                 stringResource(
                     if (isEditing) R.string.dialog_remote_edit_title
@@ -121,6 +158,7 @@ fun RemoteStorageDialog(
                         FilterChip(
                             selected = desc.id == activeDescriptor.id,
                             onClick = {
+                                cancelTest()
                                 selectedProtocolId = desc.id
                                 testResult = null
                             },
@@ -131,7 +169,10 @@ fun RemoteStorageDialog(
 
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it },
+                    onValueChange = {
+                        cancelTest()
+                        name = it
+                    },
                     label = { Text(stringResource(R.string.remote_display_name)) },
                     placeholder = { Text(stringResource(R.string.remote_display_name_hint)) },
                     singleLine = true,
@@ -141,6 +182,7 @@ fun RemoteStorageDialog(
                 activeDescriptor.RenderConfigFields(
                     options = activeOptions,
                     onChange = { updated ->
+                        cancelTest()
                         drafts[activeDescriptor.id] = updated
                         testResult = null
                     }
@@ -151,12 +193,24 @@ fun RemoteStorageDialog(
                 OutlinedButton(
                     onClick = {
                         val candidate = buildConfig()
-                        isTesting = true
+                        cancelTest()
                         testResult = null
-                        scope.launch {
-                            testResult = onTestConnection(candidate)
-                            isTesting = false
+                        val job = scope.launch(start = CoroutineStart.LAZY) {
+                            try {
+                                val result = onTestConnection(candidate)
+                                if (isActive && result.exceptionOrNull() !is CancellationException) {
+                                    testResult = result
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } finally {
+                                if (testJob === currentCoroutineContext()[Job]) {
+                                    testJob = null
+                                }
+                            }
                         }
+                        testJob = job
+                        job.start()
                     },
                     enabled = canSubmit,
                     modifier = Modifier.fillMaxWidth()
