@@ -575,4 +575,7 @@
     <string name="settings_multithreaded_compression_desc">在支持的格式（如 ZIP 和 Zstandard）中使用多线程并行压缩以提升速度。</string>
     <string name="settings_compression_threads_title">工作线程数</string>
     <string name="settings_compression_threads_value">%1$d 线程</string>
+    <string name="settings_search_hint">搜索设置</string>
+    <string name="settings_search_clear">清除搜索</string>
+    <string name="settings_search_empty">未找到匹配的设置</string>
 </resources>

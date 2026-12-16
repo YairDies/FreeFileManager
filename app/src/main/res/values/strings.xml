@@ -575,4 +575,7 @@
     <string name="settings_multithreaded_compression_desc">Use multiple CPU threads to speed up compression for supported formats (such as ZIP and Zstandard).</string>
     <string name="settings_compression_threads_title">Worker threads</string>
     <string name="settings_compression_threads_value">%1$d threads</string>
+    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_clear">Clear search</string>
+    <string name="settings_search_empty">No matching settings</string>
 </resources>
