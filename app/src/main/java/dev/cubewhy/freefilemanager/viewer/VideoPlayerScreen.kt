@@ -94,6 +94,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -113,6 +114,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import dev.cubewhy.freefilemanager.R
+import dev.cubewhy.freefilemanager.util.performClickHapticFeedback
+import dev.cubewhy.freefilemanager.util.performTickHapticFeedback
 import dev.cubewhy.freefilemanager.vfs.VfsManager
 import dev.cubewhy.freefilemanager.vfs.VfsNode
 import dev.cubewhy.freefilemanager.vfs.VfsUri
@@ -842,6 +845,9 @@ fun VideoPlayerScreen(
                                                 ((dx / widthPx) * scrubSpanMs).roundToInt()
                                             val target =
                                                 (startPositionMs + deltaMs).coerceIn(0, maxDuration)
+                                            if (target / 1000 != dragSeekTargetMs / 1000) {
+                                                haptic.performTickHapticFeedback(frequent = true)
+                                            }
                                             dragSeekTargetMs = target
                                             dragSeekDeltaMs = target - startPositionMs
                                         }
@@ -1103,7 +1109,7 @@ fun VideoPlayerScreen(
             }
         }
 
-// Controls overlay
+        // Controls overlay
         AnimatedVisibility(
             visible = showControls && !isInPipMode && !isDragSeeking,
             enter = fadeIn(),
@@ -1114,6 +1120,7 @@ fun VideoPlayerScreen(
                 if (isLocked) {
                     FilledIconButton(
                         onClick = {
+                            haptic.performClickHapticFeedback()
                             isLocked = false
                             bumpControlsTimer()
                         },
@@ -1150,7 +1157,12 @@ fun VideoPlayerScreen(
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(onClick = onClose) {
+                        IconButton(
+                            onClick = {
+                                haptic.performClickHapticFeedback()
+                                onClose()
+                            }
+                        ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(R.string.cd_back),
@@ -1175,7 +1187,12 @@ fun VideoPlayerScreen(
                         }
 
                         if (supportsPip) {
-                            IconButton(onClick = { enterPip() }) {
+                            IconButton(
+                                onClick = {
+                                    haptic.performClickHapticFeedback()
+                                    enterPip()
+                                }
+                            ) {
                                 Icon(
                                     imageVector = Icons.Default.PictureInPictureAlt,
                                     contentDescription = stringResource(R.string.cd_video_pip),
@@ -1186,6 +1203,7 @@ fun VideoPlayerScreen(
 
                         IconButton(
                             onClick = {
+                                haptic.performClickHapticFeedback()
                                 activity?.let { act ->
                                     val isLandscape = containerSize.width > containerSize.height
                                     act.requestedOrientation = if (isLandscape) {
@@ -1237,6 +1255,13 @@ fun VideoPlayerScreen(
                                     .coerceIn(0f, safeDuration.toFloat()),
                                 valueRange = 0f..safeDuration.toFloat(),
                                 onValueChange = { value ->
+                                    val prevSec = displayedPosition / 1000
+                                    val nextSec = value.toInt() / 1000
+                                    if (!isSeekingSlider) {
+                                        haptic.performTickHapticFeedback(frequent = false)
+                                    } else if (nextSec != prevSec) {
+                                        haptic.performTickHapticFeedback(frequent = true)
+                                    }
                                     isSeekingSlider = true
                                     sliderDraft = value
                                 },
@@ -1267,6 +1292,7 @@ fun VideoPlayerScreen(
                         ) {
                             IconButton(
                                 onClick = {
+                                    haptic.performClickHapticFeedback()
                                     isLocked = true
                                     bumpControlsTimer()
                                 }
@@ -1289,6 +1315,7 @@ fun VideoPlayerScreen(
                                 if (hasMultipleVideos) {
                                     IconButton(
                                         onClick = {
+                                            haptic.performClickHapticFeedback()
                                             currentIndex =
                                                 (currentIndex - 1 + playlist.size) % playlist.size
                                             bumpControlsTimer()
@@ -1304,6 +1331,7 @@ fun VideoPlayerScreen(
 
                                 IconButton(
                                     onClick = {
+                                        haptic.performClickHapticFeedback()
                                         seekBy(-10_000)
                                         bumpControlsTimer()
                                     }
@@ -1317,6 +1345,7 @@ fun VideoPlayerScreen(
 
                                 FilledIconButton(
                                     onClick = {
+                                        haptic.performClickHapticFeedback()
                                         togglePlayPause()
                                         bumpControlsTimer()
                                     },
@@ -1339,6 +1368,7 @@ fun VideoPlayerScreen(
 
                                 IconButton(
                                     onClick = {
+                                        haptic.performClickHapticFeedback()
                                         seekBy(10_000)
                                         bumpControlsTimer()
                                     }
@@ -1353,6 +1383,7 @@ fun VideoPlayerScreen(
                                 if (hasMultipleVideos) {
                                     IconButton(
                                         onClick = {
+                                            haptic.performClickHapticFeedback()
                                             currentIndex = (currentIndex + 1) % playlist.size
                                             bumpControlsTimer()
                                         }
@@ -1367,7 +1398,12 @@ fun VideoPlayerScreen(
                             }
 
                             Box {
-                                TextButton(onClick = { showSpeedMenu = true }) {
+                                TextButton(
+                                    onClick = {
+                                        haptic.performClickHapticFeedback()
+                                        showSpeedMenu = true
+                                    }
+                                ) {
                                     Text(
                                         text = formatSpeedLabel(selectedSpeed),
                                         color = Color.White,
@@ -1394,6 +1430,7 @@ fun VideoPlayerScreen(
                                                 )
                                             },
                                             onClick = {
+                                                haptic.performClickHapticFeedback()
                                                 selectedSpeed = speed
                                                 session?.player?.let {
                                                     applyPlaybackSpeed(

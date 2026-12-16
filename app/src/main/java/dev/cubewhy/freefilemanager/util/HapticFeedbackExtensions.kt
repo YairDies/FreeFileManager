@@ -16,3 +16,7 @@ fun HapticFeedback.performTickHapticFeedback(frequent: Boolean = false) {
     }
     performHapticFeedback(feedbackType)
 }
+
+fun HapticFeedback.performClickHapticFeedback() {
+    performHapticFeedback(HapticFeedbackType.ContextClick)
+}
