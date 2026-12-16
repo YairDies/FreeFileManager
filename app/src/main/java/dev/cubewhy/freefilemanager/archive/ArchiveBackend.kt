@@ -316,6 +316,7 @@ class ArchiveRegistry {
             register(TarArchiveBackend(cacheDir))
             register(RarArchiveBackend())
             register(IsoArchiveBackend())
+            register(CabArchiveBackend())
             register(SingleStreamArchiveBackend.gzip(cacheDir))
             register(SingleStreamArchiveBackend.zstd(cacheDir))
             register(SingleStreamArchiveBackend.xz(cacheDir))
