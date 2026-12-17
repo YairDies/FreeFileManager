@@ -45,9 +45,11 @@ jobs:
           if-no-files-found: error
 
       - name: Decode Keystore
+        if: github.event_name == 'push'
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > app/release.jks
 
       - name: Build Release APK
+        if: github.event_name == 'push'
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -55,6 +57,7 @@ jobs:
         run: ./gradlew assembleRelease
 
       - name: Upload Release APK
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
           path: app/build/outputs/apk/release/app-release.apk
