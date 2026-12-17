@@ -66,14 +66,11 @@ fun SshAuthDialog(
         return
     }
 
-    val challenge = state.activeChallenge
-    if (challenge != null) {
-        SshChallengeDialog(
-            state = state,
-            onSubmitChallenge = onSubmitChallenge,
-            onCancel = onCancel,
-        )
-    }
+    SshChallengeDialog(
+        state = state,
+        onSubmitChallenge = onSubmitChallenge,
+        onCancel = onCancel,
+    )
 }
 
 @Composable
